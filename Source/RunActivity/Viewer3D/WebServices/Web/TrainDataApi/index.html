@@ -77,11 +77,14 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
     Headlight <button data-control="headlight" data-value="0">Off</button>
     <button data-control="headlight" data-value="1">Dim</button>
     <button data-control="headlight" data-value="2">Bright</button>
+    Wipers <button data-control="wipers" data-value="0">Off</button>
+    <button data-control="wipers" data-value="1">On</button>
   </div>
 
   <h2>Commands (POST /api/v1/commands/{id})</h2>
   <div class="bar">
     <button data-hold="ControlHorn">Horn (hold)</button>
+    <button data-hold="ControlBailOff">Engine brake bail off (hold)</button>
     <button data-pulse="ControlBellToggle">Bell</button>
     <button data-pulse="ControlAlerter">Alerter reset</button>
     <button data-pulse="ControlSanderToggle">Sander</button>
@@ -112,11 +115,12 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
       loco + " name", loco + " type", loco + " direction", loco + " throttlePercent", loco + " throttleNotch",
       loco + " dynamicBrakePercent", loco + " amps", loco + " loadPercent", loco + " tractiveForceN",
       loco + " brakePipePSI", loco + " brakeCylinderPSI", loco + " equalizingReservoirPSI", loco + " mainReservoirPSI",
-      loco + " flowCfm", loco + " trainBrakeStatus", loco + " emergency", loco + " handBrake",
+      loco + " flowCfm", loco + " trainBrakeStatus", loco + " emergency", loco + " handBrake", loco + " bailOff",
       loco + " horn", loco + " bell", loco + " sander", loco + " wheelSlip", loco + " headlight", loco + " compressor",
       loco + " alerterState", loco + " alerterSeconds", loco + " penalty", loco + " cabSignal", loco + " speedLimitMpS",
       controls + "/throttle value", controls + "/dynamic-brake value", controls + "/train-brake value",
       controls + "/engine-brake value", controls + "/reverser value", controls + "/headlight value",
+      controls + "/wipers value",
     ];
 
     const rows = fields.map(field => {
