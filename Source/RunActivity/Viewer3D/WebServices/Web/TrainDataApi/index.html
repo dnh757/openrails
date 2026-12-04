@@ -84,12 +84,12 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 
   <h2>Commands (POST /api/v1/commands/{id})</h2>
   <div class="bar">
-    <button data-hold="ControlHorn">Horn (hold)</button>
-    <button data-pulse="ControlBellToggle">Bell</button>
-    <button data-pulse="ControlAlerter">Alerter reset</button>
-    <button data-pulse="ControlSanderToggle">Sander</button>
-    <button data-pulse="ControlEmergencyPushButton">Emergency</button>
-    <button data-hold="ControlBailOff">Engine brake bail off (hold)</button>
+    <button data-hold="ControlHorn" data-state="horn">Horn (hold)</button>
+    <button data-pulse="ControlBellToggle" data-state="bell">Bell</button>
+    <button data-pulse="ControlAlerter" data-state="alerter">Alerter reset</button>
+    <button data-pulse="ControlSanderToggle" data-state="sander">Sander</button>
+    <button data-pulse="ControlEmergencyPushButton" data-state="emergency">Emergency</button>
+    <button data-hold="ControlBailOff" data-state="bailOff">Engine brake bail off (hold)</button>
   </div>
   <div id="actionResult"></div>
 
@@ -179,8 +179,22 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
       }
     }
 
+    // The command buttons are highlighted while their function is on: horn, bell, sander, emergency and bail off from the
+    // locomotive's values; Alerter reset while the alerter is sounding (Alarm) or has applied the penalty.
+    function showCommands(values) {
+      const value = name => values[fields.indexOf(loco + " " + name)];
+      document.querySelectorAll("[data-state]").forEach(button => {
+        const state = button.dataset.state;
+        const on = state === "alerter"
+          ? value("alerterState") === "Alarm" || value("alerterState") === "Emergency" || value("penalty") === true
+          : value(state) === true;
+        button.classList.toggle("current", on);
+      });
+    }
+
     function show(values) {
       showControls(values);
+      showCommands(values);
       values.forEach((value, i) => {
         rows[i].className = value === null ? "null" : "";
         rows[i].textContent = value === null ? "null" : typeof value === "number" ? +value.toFixed(3) : JSON.stringify(value);
