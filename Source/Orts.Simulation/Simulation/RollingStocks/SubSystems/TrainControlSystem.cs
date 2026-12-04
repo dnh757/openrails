@@ -169,6 +169,8 @@ namespace Orts.Simulation.RollingStocks.SubSystems
         string ParametersFileName;
         string TrainParametersFileName;
         TrainControlSystem Script;
+        /// <summary>External control (read-only, for the web API): the built-in MSTS train control system, or null when the engine runs a custom TCS script.</summary>
+        public MSTSTrainControlSystem DefaultScript => Script as MSTSTrainControlSystem;
 
         public ETCSStatus ETCSStatus { get { return Script?.ETCSStatus; } }
 
@@ -1331,6 +1333,28 @@ namespace Orts.Simulation.RollingStocks.SubSystems
                 case TCSEvent.EmergencyBrakingReleasedBySimulator:
                     ExternalEmergency = false;
                     break;
+            }
+        }
+
+        // External control (read-only, for the web API /API/TRAINDRIVINGDISPLAY?external=true and /API/LOCOMOTIVESTATUS): the alerter state and the seconds left before the penalty.
+        public string ExternalVigilanceState => VigilanceMonitor == null ? "None" : VigilanceMonitorState.ToString();
+        public float ExternalVigilanceAlarmTimeS => VigilanceMonitor?.AlarmTimeS ?? 0;
+        public float ExternalVigilancePenaltyInS
+        {
+            get
+            {
+                if (VigilanceMonitor == null) return -1;
+                switch (VigilanceMonitorState)
+                {
+                    case MonitorState.StandBy:
+                        return (VigilanceAlarmTimer.Started ? Math.Max(0, VigilanceAlarmTimer.RemainingValue) : VigilanceAlarmTimer.AlarmValue) + VigilanceAlarmTimeoutS;
+                    case MonitorState.Alarm:
+                        return VigilanceEmergencyTimer.Started ? Math.Max(0, VigilanceEmergencyTimer.RemainingValue) : VigilanceAlarmTimeoutS;
+                    case MonitorState.Emergency:
+                        return 0;
+                    default:
+                        return -1;
+                }
             }
         }
 

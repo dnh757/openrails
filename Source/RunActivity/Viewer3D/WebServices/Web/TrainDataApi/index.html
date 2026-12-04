@@ -1,0 +1,215 @@
+<!DOCTYPE HTML>
+<!--
+COPYRIGHT 2026 by the Open Rails project.
+
+This file is part of Open Rails.
+
+Open Rails is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+Open Rails is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
+-->
+<!--
+  Demonstration of the train data API, version 1 (/api/v1): a live WebSocket subscription to the player's train, locomotive and
+  cab controls, control and command actions, and a box to GET any /api/v1 URL. Plain HTML and JavaScript, no libraries.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Rails - Train Data API</title>
+  <link rel="shortcut icon" type="image/png" href="../or_logo.png">
+  <style>
+    body { font-family: Verdana, Helvetica, sans-serif; margin: 16px; font-size: 14px; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 16px; margin-top: 24px; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #bbb; padding: 3px 8px; text-align: left; font-variant-numeric: tabular-nums; }
+    th { background: #eee; }
+    .null { color: #999; }
+    .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0; }
+    #status { font-weight: bold; }
+    pre { background: #f4f4f4; padding: 8px; max-height: 420px; overflow: auto; }
+    input[type=range] { width: 220px; }
+    button { padding: 4px 12px; }
+  </style>
+</head>
+<body>
+  <h1>Open Rails - Train Data API (version 1)</h1>
+
+  <div class="bar">
+    <span id="status">Not connected</span>
+    <label>Period (s) <input id="period" type="number" value="0.1" min="0.05" step="0.05" style="width: 70px"></label>
+    <label><input id="onChange" type="checkbox"> Only when a value changes</label>
+    <button id="subscribe">Subscribe</button>
+    <button id="unsubscribe">Unsubscribe</button>
+    <span id="rate"></span>
+    <label title="Needed only from another computer, when the Open Rails PC sets a key in Options > System">Key <input id="key" type="password" style="width: 100px"></label>
+  </div>
+
+  <h2>Live values (WebSocket /api/v1/websocket)</h2>
+  <table>
+    <thead><tr><th>Field</th><th>Value</th></tr></thead>
+    <tbody id="values"></tbody>
+  </table>
+
+  <h2>Controls (POST .../controls/{id})</h2>
+  <div class="bar">
+    <label>Throttle <input id="throttle" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label>Dynamic brake <input id="dynamic-brake" type="range" min="0" max="1" step="0.01" value="0"></label>
+  </div>
+  <div class="bar">
+    <label>Train brake <input id="train-brake" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label>Engine brake <input id="engine-brake" type="range" min="0" max="1" step="0.01" value="0"></label>
+  </div>
+  <div class="bar">
+    Reverser <button data-control="reverser" data-value="-1">Reverse</button>
+    <button data-control="reverser" data-value="0">Neutral</button>
+    <button data-control="reverser" data-value="1">Forward</button>
+    Headlight <button data-control="headlight" data-value="0">Off</button>
+    <button data-control="headlight" data-value="1">Dim</button>
+    <button data-control="headlight" data-value="2">Bright</button>
+  </div>
+
+  <h2>Commands (POST /api/v1/commands/{id})</h2>
+  <div class="bar">
+    <button data-hold="ControlHorn">Horn (hold)</button>
+    <button data-pulse="ControlBellToggle">Bell</button>
+    <button data-pulse="ControlAlerter">Alerter reset</button>
+    <button data-pulse="ControlSanderToggle">Sander</button>
+    <button data-pulse="ControlEmergencyPushButton">Emergency</button>
+  </div>
+  <div id="actionResult"></div>
+
+  <h2>Any URL (GET)</h2>
+  <div class="bar">
+    <input id="url" value="/api/v1/trains/player/cars/player" style="width: 420px">
+    <button id="get">GET</button>
+    <button data-url="/api/v1/players/local">Player</button>
+    <button data-url="/api/v1/trains">Trains</button>
+    <button data-url="/api/v1/trains/player">Player train</button>
+    <button data-url="/api/v1/trains/player/cars">Cars</button>
+    <button data-url="/api/v1/trains/player/cars/player/cabs/player/controls/*">Controls</button>
+  </div>
+  <pre id="json"></pre>
+
+  <script>
+    "use strict";
+    const loco = "/trains/player/cars/player";
+    const controls = loco + "/cabs/player/controls";
+    const fields = [
+      "/trains/player speedMpS", "/trains/player carCount", "/trains/player lengthM", "/trains/player eotState",
+      "/trains/player routeName", "/trains/player nextSignalAspect", "/trains/player nextSignalDistanceM",
+      "/trains/player nextSpeedLimitMpS", "/trains/player nextSpeedLimitDistanceM", "/trains/player distributedPowerMode",
+      loco + " name", loco + " type", loco + " direction", loco + " throttlePercent", loco + " throttleNotch",
+      loco + " dynamicBrakePercent", loco + " amps", loco + " loadPercent", loco + " tractiveForceN",
+      loco + " brakePipePSI", loco + " brakeCylinderPSI", loco + " equalizingReservoirPSI", loco + " mainReservoirPSI",
+      loco + " flowCfm", loco + " trainBrakeStatus", loco + " emergency", loco + " handBrake",
+      loco + " horn", loco + " bell", loco + " sander", loco + " wheelSlip", loco + " headlight", loco + " compressor",
+      loco + " alerterState", loco + " alerterSeconds", loco + " penalty", loco + " cabSignal", loco + " speedLimitMpS",
+      controls + "/throttle value", controls + "/dynamic-brake value", controls + "/train-brake value",
+      controls + "/engine-brake value", controls + "/reverser value", controls + "/headlight value",
+    ];
+
+    const rows = fields.map(field => {
+      const row = document.createElement("tr");
+      row.innerHTML = "<td></td><td></td>";
+      row.cells[0].textContent = field;
+      document.getElementById("values").appendChild(row);
+      return row.cells[1];
+    });
+
+    let socket = null, count = 0, lastRateTime = performance.now();
+
+    // Simulation time (seconds since midnight) as the clock reads it: HH:MM:SS
+    function clockText(seconds) {
+      const t = ((Math.floor(seconds) % 86400) + 86400) % 86400;
+      const pad = n => String(n).padStart(2, "0");
+      return pad(Math.floor(t / 3600)) + ":" + pad(Math.floor(t / 60) % 60) + ":" + pad(t % 60);
+    }
+    const status = text => document.getElementById("status").textContent = text;
+
+    function show(values) {
+      values.forEach((value, i) => {
+        rows[i].className = value === null ? "null" : "";
+        rows[i].textContent = value === null ? "null" : typeof value === "number" ? +value.toFixed(3) : JSON.stringify(value);
+      });
+    }
+
+    function subscribe() {
+      const message = {
+        type: "subscribe", dataFormat: "json",
+        periodS: parseFloat(document.getElementById("period").value) || 1,
+        onChange: document.getElementById("onChange").checked,
+        fields: fields,
+      };
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(message));
+        return;
+      }
+      socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/v1/websocket");
+      socket.onopen = () => { status("Connected"); socket.send(JSON.stringify(message)); };
+      socket.onclose = () => status("Not connected");
+      socket.onmessage = event => {
+        const message = JSON.parse(event.data);
+        if (message.type === "data") {
+          count++;
+          show(message.values);
+          status(`Connected, simulation time ${clockText(message.simulationTimeS)}${message.paused ? ", paused" : ""}`);
+        } else if (message.type === "subscribe") {
+          if (message.invalidFields) status("Invalid fields: " + message.invalidFields.join(", "));
+        } else if (message.type === "error") {
+          status("Error: " + message.message);
+        }
+      };
+    }
+
+    setInterval(() => {
+      const now = performance.now();
+      document.getElementById("rate").textContent = (count * 1000 / (now - lastRateTime)).toFixed(1) + " messages/s";
+      count = 0; lastRateTime = now;
+    }, 2000);
+
+    async function post(url, body) {
+      const headers = { "Content-Type": "application/json" };
+      const key = document.getElementById("key").value;
+      if (key) headers["X-Control-Key"] = key;      // control from another computer, when the Open Rails PC asks for a key
+      const response = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body) });
+      document.getElementById("actionResult").textContent = response.status + " " + await response.text();
+    }
+    const setControl = (id, value) => post("/api/v1" + controls + "/" + id, [{ value: value }]);
+    const command = (id, body) => post("/api/v1/commands/" + id, [body]);
+
+    async function get(url) {
+      document.getElementById("url").value = url;
+      const response = await fetch(url);
+      document.getElementById("json").textContent = response.status + "\n" + await response.text();
+    }
+
+    document.getElementById("subscribe").onclick = subscribe;
+    document.getElementById("unsubscribe").onclick = () => socket && socket.send(JSON.stringify({ type: "unsubscribe" }));
+    ["throttle", "dynamic-brake", "train-brake", "engine-brake"].forEach(id =>
+      document.getElementById(id).oninput = event => setControl(id, parseFloat(event.target.value)));
+    document.querySelectorAll("[data-control]").forEach(button =>
+      button.onclick = () => setControl(button.dataset.control, parseFloat(button.dataset.value)));
+    document.querySelectorAll("[data-pulse]").forEach(button =>
+      button.onclick = () => command(button.dataset.pulse, { pulse: true }));
+    document.querySelectorAll("[data-hold]").forEach(button => {
+      button.onpointerdown = () => command(button.dataset.hold, { pressed: true });
+      button.onpointerup = button.onpointerleave = () => command(button.dataset.hold, { pressed: false });
+    });
+    document.getElementById("get").onclick = () => get(document.getElementById("url").value);
+    document.querySelectorAll("[data-url]").forEach(button => button.onclick = () => get(button.dataset.url));
+
+    subscribe();
+  </script>
+</body>
+</html>

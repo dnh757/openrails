@@ -187,6 +187,12 @@
             this.pbWebServerPort = new System.Windows.Forms.PictureBox();
             this.labelWebServerPort = new System.Windows.Forms.Label();
             this.numericWebServerPort = new System.Windows.Forms.NumericUpDown();
+            this.pbWebServerRemoteControl = new System.Windows.Forms.PictureBox();
+            this.checkWebServerRemoteControl = new System.Windows.Forms.CheckBox();
+            this.labelWebServerAllowedAddresses = new System.Windows.Forms.Label();
+            this.textWebServerAllowedAddresses = new System.Windows.Forms.TextBox();
+            this.labelWebServerControlKey = new System.Windows.Forms.Label();
+            this.textWebServerControlKey = new System.Windows.Forms.TextBox();
             this.pbControlConfirmations = new System.Windows.Forms.PictureBox();
             this.comboControlConfirmations = new System.Windows.Forms.ComboBox();
             this.labelControlConfirmations = new System.Windows.Forms.Label();
@@ -305,6 +311,7 @@
             ((System.ComponentModel.ISupportInitialize)(this.numericPerformanceTunerTarget)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbWebServerPort)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericWebServerPort)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.pbWebServerRemoteControl)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbControlConfirmations)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbWindowGlass)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbWindowed)).BeginInit();
@@ -2305,6 +2312,12 @@
             this.tabPageSystem.Controls.Add(this.pbWebServerPort);
             this.tabPageSystem.Controls.Add(this.labelWebServerPort);
             this.tabPageSystem.Controls.Add(this.numericWebServerPort);
+            this.tabPageSystem.Controls.Add(this.pbWebServerRemoteControl);
+            this.tabPageSystem.Controls.Add(this.checkWebServerRemoteControl);
+            this.tabPageSystem.Controls.Add(this.labelWebServerAllowedAddresses);
+            this.tabPageSystem.Controls.Add(this.textWebServerAllowedAddresses);
+            this.tabPageSystem.Controls.Add(this.labelWebServerControlKey);
+            this.tabPageSystem.Controls.Add(this.textWebServerControlKey);
             this.tabPageSystem.Controls.Add(this.pbControlConfirmations);
             this.tabPageSystem.Controls.Add(this.comboControlConfirmations);
             this.tabPageSystem.Controls.Add(this.labelControlConfirmations);
@@ -2434,6 +2447,65 @@
             0,
             0,
             0});
+            // 
+            // pbWebServerRemoteControl
+            // 
+            this.pbWebServerRemoteControl.Image = global::Menu.Properties.Resources.info_18;
+            this.pbWebServerRemoteControl.Location = new System.Drawing.Point(287, 120);
+            this.pbWebServerRemoteControl.Name = "pbWebServerRemoteControl";
+            this.pbWebServerRemoteControl.Size = new System.Drawing.Size(18, 18);
+            this.pbWebServerRemoteControl.TabIndex = 42;
+            this.pbWebServerRemoteControl.TabStop = false;
+            this.pbWebServerRemoteControl.Click += new System.EventHandler(this.HelpIcon_Click);
+            this.pbWebServerRemoteControl.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
+            this.pbWebServerRemoteControl.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
+            // 
+            // checkWebServerRemoteControl
+            // 
+            this.checkWebServerRemoteControl.AutoSize = true;
+            this.checkWebServerRemoteControl.Location = new System.Drawing.Point(311, 119);
+            this.checkWebServerRemoteControl.Name = "checkWebServerRemoteControl";
+            this.checkWebServerRemoteControl.Size = new System.Drawing.Size(240, 17);
+            this.checkWebServerRemoteControl.TabIndex = 43;
+            this.checkWebServerRemoteControl.Text = "Web server: allow control from other computers";
+            this.checkWebServerRemoteControl.UseVisualStyleBackColor = true;
+            this.checkWebServerRemoteControl.CheckedChanged += new System.EventHandler(this.checkWebServerRemoteControl_CheckedChanged);
+            this.checkWebServerRemoteControl.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
+            this.checkWebServerRemoteControl.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
+            // 
+            // labelWebServerAllowedAddresses
+            // 
+            this.labelWebServerAllowedAddresses.Location = new System.Drawing.Point(328, 142);
+            this.labelWebServerAllowedAddresses.Name = "labelWebServerAllowedAddresses";
+            this.labelWebServerAllowedAddresses.Size = new System.Drawing.Size(268, 13);
+            this.labelWebServerAllowedAddresses.TabIndex = 44;
+            this.labelWebServerAllowedAddresses.Text = "Allowed addresses (empty = any):";
+            this.labelWebServerAllowedAddresses.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
+            this.labelWebServerAllowedAddresses.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
+            // 
+            // textWebServerAllowedAddresses
+            // 
+            this.textWebServerAllowedAddresses.Location = new System.Drawing.Point(328, 158);
+            this.textWebServerAllowedAddresses.Name = "textWebServerAllowedAddresses";
+            this.textWebServerAllowedAddresses.Size = new System.Drawing.Size(268, 20);
+            this.textWebServerAllowedAddresses.TabIndex = 45;
+            // 
+            // labelWebServerControlKey
+            // 
+            this.labelWebServerControlKey.Location = new System.Drawing.Point(328, 184);
+            this.labelWebServerControlKey.Name = "labelWebServerControlKey";
+            this.labelWebServerControlKey.Size = new System.Drawing.Size(268, 13);
+            this.labelWebServerControlKey.TabIndex = 46;
+            this.labelWebServerControlKey.Text = "Key (empty = none):";
+            this.labelWebServerControlKey.MouseEnter += new System.EventHandler(this.HelpIcon_MouseEnter);
+            this.labelWebServerControlKey.MouseLeave += new System.EventHandler(this.HelpIcon_MouseLeave);
+            // 
+            // textWebServerControlKey
+            // 
+            this.textWebServerControlKey.Location = new System.Drawing.Point(328, 200);
+            this.textWebServerControlKey.Name = "textWebServerControlKey";
+            this.textWebServerControlKey.Size = new System.Drawing.Size(268, 20);
+            this.textWebServerControlKey.TabIndex = 47;
             // 
             // pbControlConfirmations
             // 
@@ -3126,6 +3198,7 @@
             ((System.ComponentModel.ISupportInitialize)(this.pbPerformanceTuner)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericPerformanceTunerTarget)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbWebServerPort)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.pbWebServerRemoteControl)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.numericWebServerPort)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbControlConfirmations)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbWindowGlass)).EndInit();
@@ -3302,6 +3375,12 @@
         private System.Windows.Forms.PictureBox pbWebServerPort;
         private System.Windows.Forms.Label labelWebServerPort;
         private System.Windows.Forms.NumericUpDown numericWebServerPort;
+        private System.Windows.Forms.PictureBox pbWebServerRemoteControl;
+        private System.Windows.Forms.CheckBox checkWebServerRemoteControl;
+        private System.Windows.Forms.Label labelWebServerAllowedAddresses;
+        private System.Windows.Forms.TextBox textWebServerAllowedAddresses;
+        private System.Windows.Forms.Label labelWebServerControlKey;
+        private System.Windows.Forms.TextBox textWebServerControlKey;
         private System.Windows.Forms.PictureBox pbPerformanceTuner;
         private System.Windows.Forms.Label labelPerformanceTunerTarget;
         private System.Windows.Forms.NumericUpDown numericPerformanceTunerTarget;

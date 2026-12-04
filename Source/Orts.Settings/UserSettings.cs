@@ -258,6 +258,23 @@ namespace ORTS.Settings
         public int SuppressConfirmations { get; set; }
         [Default(2150)]
         public int WebServerPort { get; set; }
+        /// <summary>
+        /// Web server: accept requests that change the simulation (POST /API/CABCONTROLS, /API/COMMANDS and the /api/v1 actions)
+        /// from other computers. Off: only this PC can drive. Reading is open either way.
+        /// </summary>
+        [Default(false)]
+        public bool WebServerAllowRemoteControl { get; set; }
+        /// <summary>
+        /// Web server: the other computers allowed to drive, as IP addresses or IPv4 ranges (192.168.1.0/24), comma-separated.
+        /// Empty: any computer, when WebServerAllowRemoteControl is on.
+        /// </summary>
+        [Default("")]
+        public string WebServerAllowedAddresses { get; set; }
+        /// <summary>
+        /// Web server: a shared key another computer must send (HTTP header X-Control-Key) to drive. Empty: no key.
+        /// </summary>
+        [Default("")]
+        public string WebServerControlKey { get; set; }
         [Default(false)]
         public bool PerformanceTuner { get; set; }
         [Default(60)]

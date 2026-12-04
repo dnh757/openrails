@@ -229,6 +229,24 @@ namespace Orts.Viewer3D.RollingStock
         /// A keyboard or mouse click has occurred. Read the UserInput
         /// structure to determine what was pressed.
         /// </summary>
+        /// <summary>
+        /// ALERTER RESET FROM EXTERNAL CAB CONTROLS, added 20261110 per Bill ("none of the controls would reset this in ORTS"):
+        /// moving the throttle, brakes or reverser from the keyboard goes through StartThrottleIncrease, StartTrainBrakeIncrease,
+        /// ReverserControlForwards and the like, which all call AlerterReset. An external device (RailDriver or the Web API's
+        /// /API/CABCONTROLS) sets the same controls with the absolute SetThrottlePercent / SetTrainBrakePercent /
+        /// SetDynamicBrakePercent / SetEngineBrakePercent / SetDirection calls, and none of those reset the alerter, so on a
+        /// control stand only the Alerter button (ControlAlerter) could reset it. This gives an external move the same reset the
+        /// keyboard move gets.
+        /// Only a real move counts (moved = the control's value actually changed): WebServer.SetCabControls forces Changed on every
+        /// POST, and an external control stand may re-post a handle's position (for example the independent brake, about once a second) to keep Open Rails in
+        /// step. With 2df3a08 every such re-post reset the alerter, so it never sounded (Bill, 2026-11-10: "The Alerter never fires in ORTS").
+        /// </summary>
+        void ExternalAlerterReset(ExternalDeviceState external, TCSEvent evt, bool moved)
+        {
+            if (moved && (external == UserInput.WebDeviceState || external == UserInput.RDState))
+                Locomotive.AlerterReset(evt);
+        }
+
         public override void HandleUserInput(ElapsedTime elapsedTime)
         {
             if (UserInput.IsPressed(UserCommand.CameraToggleShowCab))
@@ -247,45 +265,147 @@ namespace Orts.Viewer3D.RollingStock
                 {
                     if (!kvp.Value.Changed) continue;
                     float val = kvp.Value.Value;
+                    // RETRY-ON-REJECTION, added 20260922 WPK - see ORTS_Architecture_Committee_Report.md.
+                    // Set true only by the DIRECTION case below, only when SetDirection() reports the
+                    // command was blocked (throttle not idle) rather than applied. Left false for every
+                    // other control type and for a DIRECTION command that succeeded, so nothing changes
+                    // for them below.
+                    bool commandRejected = false;
                     switch (kvp.Key.Item1.Type)
                     {
                         // Some cab controls need specific handling for better results
                         case CABViewControlTypes.THROTTLE:
-                            Locomotive.SetThrottlePercentWithSound(val * 100);
+                            {
+                                var oldThrottle = Locomotive.ThrottleController.CurrentValue;
+                                Locomotive.SetThrottlePercentWithSound(val * 100);
+                                ExternalAlerterReset(external, TCSEvent.ThrottleChanged, oldThrottle != Locomotive.ThrottleController.CurrentValue);
+                            }
                             break;
                         case CABViewControlTypes.DIRECTION:
+                            var directionBefore = Locomotive.Direction;
+                            // FEEDBACK + RETRY, added 20260922 WPK, for external control stands
+                            // (see ORTS_Architecture_Committee_Report.md for the full writeup and root
+                            // cause). SetDirection() now reports whether it actually applied the change
+                            // or silently declined because ThrottlePercent >= 1 (steam's SetCutoffPercent
+                            // is a different, always-applied control and is untouched/still void). On a
+                            // decline, leave this entry's Changed flag set (commandRejected below skips
+                            // the usual clear) instead of dropping the command: the exact same requested
+                            // value is retried automatically on the next frame, and continues to be
+                            // retried every frame until either the throttle reaches idle and it succeeds,
+                            // or a new value is posted that supersedes it - matching what an external
+                            // control-stand device actually needs ("queue the reverser change until
+                            // throttle is idle") instead of requiring the device to guess when it's safe
+                            // to resend.
                             if (Locomotive is MSTSSteamLocomotive steam)
                             {
                                 steam.SetCutoffPercent(val * 100);
                             }
-                            else if (val > 0.5f)
-                                Locomotive.SetDirection(Direction.Forward);
-                            else if (val < -0.5f)
-                                Locomotive.SetDirection(Direction.Reverse);
                             else
-                                Locomotive.SetDirection(Direction.N);
+                            {
+                                Direction requestedDirection = val > 0.5f ? Direction.Forward : (val < -0.5f ? Direction.Reverse : Direction.N);
+                                // MECHANICAL INTERLOCK, added 20260922 WPK, corrected 20260922 WPK per
+                                // Bill's electrical clarification: a real hardware control stand has a
+                                // physical mechanical interlock that prevents VOLUNTARY reverser moves -
+                                // i.e. engaging Forward or Reverse - unless the throttle AND the dynamic
+                                // brake handle are both at Idle/Off. SetDirection()'s own check already
+                                // covers the throttle half (ThrottlePercent >= 1, unchanged below);
+                                // Dynamic Brake was never checked by SetDirection() at all, for any
+                                // caller. But per Bill: "the GenField supplies power to the Reverser
+                                // Forward and Reverse contacts. So when the GenField drops power drops to
+                                // these contacts and thus the reverser will go to Center regardless of
+                                // the position of the Throttle or Dynamic Brake handles." That is a
+                                // separate, unconditional, power-loss-driven mechanism (not this voluntary-
+                                // move interlock), so a request INTO Center (requestedDirection ==
+                                // Direction.N - this is exactly what a control stand's GenField-loss handling
+                                // sends) must never be blocked here; only a request to actually engage
+                                // Forward or Reverse is subject to the Dynamic Brake check. A RailDriver
+                                // device's reverser lever has no such mechanical lockout, so this is
+                                // scoped specifically to the Web API device (external ==
+                                // UserInput.WebDeviceState) and excludes RailDriver (external ==
+                                // UserInput.RDState) entirely; the keyboard/mouse path
+                                // (ReverserControlForwards/Backwards, and the ChangedValue-based switch
+                                // elsewhere in this file) never reaches this loop at all, so it is also
+                                // completely unaffected - per Bill: "Definitely leave the keystroke
+                                // handler alone." Reuses the exact same commandRejected/retry mechanism as
+                                // the throttle check just above: rejected here, the same requested value
+                                // is retried automatically every frame until Dynamic Brake also returns to
+                                // Off, with no new state needed. DynamicBrakeController?.CurrentValue is
+                                // the same null-safe expression ReverserControlForwards/Backwards already
+                                // uses for this same purpose, so locomotives with no dynamic brake
+                                // (DynamicBrakeController == null) are correctly never locked out by it.
+                                bool webMechanicalInterlock = external == UserInput.WebDeviceState
+                                    && requestedDirection != Direction.N
+                                    && Locomotive.Direction != requestedDirection
+                                    && Locomotive.DynamicBrakeController?.CurrentValue > 0;
+                                if (webMechanicalInterlock)
+                                    commandRejected = true;
+                                else
+                                    commandRejected = !Locomotive.SetDirection(requestedDirection);
+                            }
+                            ExternalAlerterReset(external, TCSEvent.ReverserChanged, !commandRejected && Locomotive.Direction != directionBefore);
                             break;
                         case CABViewControlTypes.TRAIN_BRAKE:
-                            Locomotive.SetTrainBrakePercent(val * 100);
+                            {
+                                var oldTrainBrake = Locomotive.TrainBrakeController?.CurrentValue;
+                                Locomotive.SetTrainBrakePercent(val * 100);
+                                ExternalAlerterReset(external, TCSEvent.TrainBrakeChanged, oldTrainBrake != Locomotive.TrainBrakeController?.CurrentValue);
+                            }
                             break;
                         case CABViewControlTypes.DYNAMIC_BRAKE:
-                            if (Locomotive.CombinedControlType != MSTSLocomotive.CombinedControl.ThrottleAir)
-                                Locomotive.SetDynamicBrakePercentWithSound(val * 100);
+                            {
+                                var oldDynamicBrake = Locomotive.DynamicBrakeController?.CurrentValue;
+                                if (Locomotive.CombinedControlType != MSTSLocomotive.CombinedControl.ThrottleAir)
+                                    Locomotive.SetDynamicBrakePercentWithSound(val * 100);
+                                ExternalAlerterReset(external, TCSEvent.DynamicBrakeChanged, oldDynamicBrake != Locomotive.DynamicBrakeController?.CurrentValue);
+                            }
                             break;
                         case CABViewControlTypes.ENGINE_BRAKE:
-                            Locomotive.SetEngineBrakePercent(val * 100);
+                            {
+                                var oldEngineBrake = Locomotive.EngineBrakeController?.CurrentValue;
+                                Locomotive.SetEngineBrakePercent(val * 100);
+                                ExternalAlerterReset(external, TCSEvent.EngineBrakeChanged, oldEngineBrake != Locomotive.EngineBrakeController?.CurrentValue);
+                            }
                             break;
                         case CABViewControlTypes.FRONT_HLIGHT:
-                            // changing Headlight more than one step at a time doesn't work for some reason
-                            if (Locomotive.Headlight < val - 1)
                             {
-                                Locomotive.Headlight++;
-                                Locomotive.SignalEvent(Event.LightSwitchToggle);
-                            }
-                            if (Locomotive.Headlight > val - 1)
-                            {
-                                Locomotive.Headlight--;
-                                Locomotive.SignalEvent(Event.LightSwitchToggle);
+                                // EXTERNAL-DEVICE FIX 20260921: this applied at most one increment per
+                                // call via a plain if/if pair - not a hard engine limitation, despite the
+                                // old comment above ("doesn't work for some reason"). HandleUserInput()
+                                // runs once per frame and only reacts when Changed is set; an external
+                                // device that paces a multi-step change with one POST per step (e.g. a control stand's
+                                // web client walking Off->Bright as two separate CABCONTROLS POSTs, ~75ms
+                                // apart, since this same single-step behavior means a direct jump doesn't
+                                // register) can have two or more of those POSTs land in
+                                // ExternalDeviceCabControl.Value before this method's next invocation -
+                                // kvp.Value.Value only ever holds the latest posted value, so a multi-step
+                                // change that collapsed into a single call here was only ever applied by
+                                // one step, silently leaving Headlight short of the requested value with
+                                // no further trigger to catch up (Changed only re-fires on the next
+                                // distinct POST). Confirmed against the control stand's own logs: every POST it sent
+                                // was logged as sent, in the correct order, but Bright was only reached
+                                // once the very next distinct change happened to be spaced out enough not
+                                // to collide. Changed to a while loop so one call always fully catches up
+                                // to the requested value, however many POSTs landed since the last call.
+                                // Capped at a generous iteration count so a corrupted or wildly
+                                // out-of-range val from any external device (mouse/keyboard input never
+                                // reaches this branch - see the mouse-input ChangedValue-based switch
+                                // elsewhere in this file - only RailDriver and the web API's
+                                // ExternalDeviceCabControl path do) can never hang this thread; Headlight
+                                // has 3 defined states (Commands.cs's HeadlightCommand, MasterKey.cs) but
+                                // this does not assume that number, to stay correct for any CabView that
+                                // defines more.
+                                const int MaxHeadlightSteps = 25;
+                                int headlightSteps = 0;
+                                while (Locomotive.Headlight < val - 1 && headlightSteps++ < MaxHeadlightSteps)
+                                {
+                                    Locomotive.Headlight++;
+                                    Locomotive.SignalEvent(Event.LightSwitchToggle);
+                                }
+                                while (Locomotive.Headlight > val - 1 && headlightSteps++ < MaxHeadlightSteps)
+                                {
+                                    Locomotive.Headlight--;
+                                    Locomotive.SignalEvent(Event.LightSwitchToggle);
+                                }
                             }
                             break;
                         case CABViewControlTypes.ORTS_SELECTED_SPEED_SELECTOR:
@@ -296,6 +416,32 @@ namespace Orts.Viewer3D.RollingStock
                                 Locomotive.SignalEvent(Event.WiperOff);
                             if (val != 0 && !Locomotive.Wiper)
                                 Locomotive.SignalEvent(Event.WiperOn);
+                            break;
+                        // Steam and steam heat controls, set from the locomotive itself so they work whether or not the cab view
+                        // (.cvf) draws them (the /api/v1 controls, see WebServices/ApiV1/TrainDataItems.cs). Same setters as the cab view.
+                        case CABViewControlTypes.STEAM_HEAT:
+                            Locomotive.SetSteamHeatValue(val);
+                            break;
+                        case CABViewControlTypes.BLOWER when Locomotive is MSTSSteamLocomotive steamBlower:
+                            steamBlower.SetBlowerValue(val);
+                            break;
+                        case CABViewControlTypes.DAMPERS_FRONT when Locomotive is MSTSSteamLocomotive steamDamper:
+                            steamDamper.SetDamperValue(val);
+                            break;
+                        case CABViewControlTypes.FIREHOLE when Locomotive is MSTSSteamLocomotive steamFirehole:
+                            steamFirehole.SetFireboxDoorValue(val);
+                            break;
+                        case CABViewControlTypes.WATER_INJECTOR1 when Locomotive is MSTSSteamLocomotive steamInjector1:
+                            steamInjector1.SetInjector1Value(val);
+                            break;
+                        case CABViewControlTypes.WATER_INJECTOR2 when Locomotive is MSTSSteamLocomotive steamInjector2:
+                            steamInjector2.SetInjector2Value(val);
+                            break;
+                        case CABViewControlTypes.SMALL_EJECTOR when Locomotive is MSTSSteamLocomotive steamSmallEjector:
+                            steamSmallEjector.SetSmallEjectorValue(val);
+                            break;
+                        case CABViewControlTypes.ORTS_LARGE_EJECTOR when Locomotive is MSTSSteamLocomotive steamLargeEjector:
+                            steamLargeEjector.SetLargeEjectorValue(val);
                             break;
                         // Other controls can hopefully be controlled faking mouse input
                         // TODO: refactor HandleUserInput() 
@@ -310,6 +456,21 @@ namespace Orts.Viewer3D.RollingStock
                             }
                             break;
                     }
+                    // EXTERNAL-DEVICE FIX 20260921: Changed is cleared here, immediately after this
+                    // entry's Value was read above, rather than later/generically by
+                    // ExternalDeviceState.Handled() (which used to clear every CabControls entry via
+                    // its own independent, freshly-re-read pass, and could race with
+                    // WebServer.SetCabControls()'s copy-on-write dictionary swap for a brand-new
+                    // control type - see the comment on Handled() in UserInputExternal.cs for the
+                    // full race and the symptom it caused, Throttle's first-ever move of a session
+                    // being silently dropped). Clearing it on the exact object this loop just read
+                    // Value from means nothing outside this loop can any longer step in between the
+                    // read and the clear.
+                    // RETRY-ON-REJECTION, added 20260922 WPK: skip the clear when commandRejected (set
+                    // only by the DIRECTION case above) so this entry is seen as still-pending and is
+                    // retried next frame instead of being silently dropped - see that case's comment.
+                    if (!commandRejected)
+                        kvp.Value.Changed = false;
                 }
             }
 

@@ -252,6 +252,10 @@ namespace Menu
             comboControlConfirmations.SelectedIndex = Settings.SuppressConfirmations;
 
             numericWebServerPort.Value = Settings.WebServerPort;
+            checkWebServerRemoteControl.Checked = Settings.WebServerAllowRemoteControl;
+            textWebServerAllowedAddresses.Text = Settings.WebServerAllowedAddresses;
+            textWebServerControlKey.Text = Settings.WebServerControlKey;
+            textWebServerAllowedAddresses.Enabled = textWebServerControlKey.Enabled = checkWebServerRemoteControl.Checked;
             checkPerformanceTuner.Checked = Settings.PerformanceTuner;
             labelPerformanceTunerTarget.Enabled = checkPerformanceTuner.Checked;
             numericPerformanceTunerTarget.Value = Settings.PerformanceTunerTarget;
@@ -489,6 +493,9 @@ namespace Menu
             Settings.WindowGlass = checkWindowGlass.Checked;
             Settings.SuppressConfirmations = comboControlConfirmations.SelectedIndex;
             Settings.WebServerPort = (int)numericWebServerPort.Value;
+            Settings.WebServerAllowRemoteControl = checkWebServerRemoteControl.Checked;
+            Settings.WebServerAllowedAddresses = textWebServerAllowedAddresses.Text.Trim();
+            Settings.WebServerControlKey = textWebServerControlKey.Text.Trim();
             Settings.PerformanceTuner = checkPerformanceTuner.Checked;
             Settings.PerformanceTunerTarget = (int)numericPerformanceTunerTarget.Value;
 
@@ -636,6 +643,12 @@ namespace Menu
                 labelLODBias.Text = catalog.GetStringFmt("More detail (+{0}%)", trackLODBias.Value);
             else
                 labelLODBias.Text = catalog.GetStringFmt("All detail (+{0}%)", trackLODBias.Value);
+        }
+
+        private void checkWebServerRemoteControl_CheckedChanged(object sender, EventArgs e)
+        {
+            // The address list and the key only matter when control from other computers is allowed
+            textWebServerAllowedAddresses.Enabled = textWebServerControlKey.Enabled = checkWebServerRemoteControl.Checked;
         }
 
         private void checkAlerter_CheckedChanged(object sender, EventArgs e)
@@ -812,6 +825,7 @@ namespace Menu
                 (pbWindowGlass, new[] { checkWindowGlass }),
                 (pbControlConfirmations, new Control[] { labelControlConfirmations, comboControlConfirmations }),
                 (pbWebServerPort, new Control[] { labelWebServerPort }),
+                (pbWebServerRemoteControl, new Control[] { checkWebServerRemoteControl, labelWebServerAllowedAddresses, labelWebServerControlKey }),
                 (pbPerformanceTuner, new Control[] { checkPerformanceTuner, labelPerformanceTunerTarget }),
 
                 // Simulation tab
@@ -995,6 +1009,10 @@ namespace Menu
                 },
                 {
                     pbWebServerPort,
+                    BaseDocumentationUrl + "/options.html#web-server-port"
+                },
+                {
+                    pbWebServerRemoteControl,
                     BaseDocumentationUrl + "/options.html#web-server-port"
                 },
                 {

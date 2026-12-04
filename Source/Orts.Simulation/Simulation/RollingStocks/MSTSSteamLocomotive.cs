@@ -605,6 +605,12 @@ namespace Orts.Simulation.RollingStocks
         float BackPressureCorrectionFactor = 0.15f; // Factor to adjust back pressure for steam usage by exhaust injectors
         float LocomotiveBackPressurePSIG; // Back pressure in locomotive including effect of cylinders and blast pipe
 
+        // Read-only copies of values the cab gauges show, for the Web API (external devices). They change nothing.
+        public float ExternalWaterGlassLevelFraction => WaterGlassFractionLevel;
+        public float ExternalSteamChestPressurePSI => CabSteamChestPressurePSI;
+        public float ExternalBackPressurePSI => LocomotiveBackPressurePSIG;
+        public bool ExternalFiringIsManual => FiringIsManual;
+
         // Values for Steam Cylinder events
         // Commented out as never used
         //float ValveTravel = 10.8268f;

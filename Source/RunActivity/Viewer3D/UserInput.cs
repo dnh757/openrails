@@ -152,6 +152,11 @@ namespace Orts.Viewer3D
             if (ComposingMessage == true) return false;
             if (RDState != null && RDState.IsPressed(command))
                 return true;
+            // External control: honor arbitrary UserCommand button state posted via
+            // the /API/COMMANDS web endpoint, in addition to the RailDriver and
+            // SwitchPanel sources already handled above/below.
+            if (WebDeviceState != null && WebDeviceState.IsPressed(command))
+                return true;
             var setting = InputSettings.Commands[(int)command];
             return (setting.IsKeyDown(KeyboardState) && !setting.IsKeyDown(LastKeyboardState)) ||
                 SwitchPanelModule.IsPressed(command);
@@ -162,6 +167,9 @@ namespace Orts.Viewer3D
             if (ComposingMessage == true) return false;
             if (RDState != null && RDState.IsReleased(command))
                 return true;
+            // External control: see IsPressed() above.
+            if (WebDeviceState != null && WebDeviceState.IsReleased(command))
+                return true;
             var setting = InputSettings.Commands[(int)command];
             return (!setting.IsKeyDown(KeyboardState) && setting.IsKeyDown(LastKeyboardState)) ||
                 SwitchPanelModule.IsReleased(command);
@@ -171,6 +179,9 @@ namespace Orts.Viewer3D
         {
             if (ComposingMessage == true) return false;
             if (RDState != null && RDState.IsDown(command))
+                return true;
+            // External control: see IsPressed() above.
+            if (WebDeviceState != null && WebDeviceState.IsDown(command))
                 return true;
             var setting = InputSettings.Commands[(int)command];
             return setting.IsKeyDown(KeyboardState);

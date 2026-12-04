@@ -14681,12 +14681,27 @@ namespace Orts.Simulation.Physics
 
             if (thisSection.CircuitState.TrainOccupy.Count > 0)
             {
-                List<TrainRouted> allTrains = thisSection.CircuitState.TrainsOccupying();
-                int trainno = allTrains[0].Train.Number;
-                returnString = String.Concat(returnString, trainno.ToString());
-                if (allTrains.Count > 1)
+                // This method is reached from the web server thread (/API/HUD/7, the dispatcher page, via GetStatus) while the
+                // simulation thread runs. TrainsOccupying() fills and returns ONE list shared by every caller (TrainOccupyList),
+                // so calling it here cleared that list under TrackCircuitSection.TestTrainAhead's foreach on the simulation
+                // thread: "Collection was modified" crashed the simulator. Take a private snapshot instead and never touch the shared list.
+                List<TrainRouted> allTrains = null;
+                try
                 {
-                    returnString = String.Concat(returnString, "&");
+                    allTrains = new List<TrainRouted>(thisSection.CircuitState.TrainOccupy.Keys);
+                }
+                catch (InvalidOperationException)
+                {
+                    // the simulation thread changed the dictionary while it was copied; leave the train number out this time
+                }
+                if (allTrains != null && allTrains.Count > 0)
+                {
+                    int trainno = allTrains[0].Train.Number;
+                    returnString = String.Concat(returnString, trainno.ToString());
+                    if (allTrains.Count > 1)
+                    {
+                        returnString = String.Concat(returnString, "&");
+                    }
                 }
             }
 
@@ -15174,6 +15189,24 @@ namespace Orts.Simulation.Physics
         /// Create TrackInfoObject for information in TrackMonitor window
         /// </summary>
         public TrainInfo GetTrainInfo()
+        {
+            // The web server thread (and the UI thread) call this while the simulation thread is changing
+            // the signal/speedpost lists, which throws InvalidOperationException (collection modified).
+            // A fresh attempt almost always succeeds; after a few failures return an empty result.
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    return GetTrainInfoOnce();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+            return new TrainInfo();
+        }
+
+        private TrainInfo GetTrainInfoOnce()
         {
             // This may occur just  after player train switching 
             if (IsActualPlayerTrain && PlayerTrainSignals == null)
