@@ -2,7 +2,7 @@
 
 Prepared for: Open Rails architecture committee review
 Prepared by: Bill Kaufman, with AI-assisted drafting
-Version: 54, 2026-12-03 22:11 CST
+Version: 57, 2026-12-04 06:37 CST
 Branch: `feature/web-external-commands`, compared with Open Rails T1.6.1-610
 (commit `a15ea5b`, imported unmodified; the work began on T1.6.1-449)
 
@@ -523,28 +523,41 @@ on the new setting.
 
 ## 5. Proposed next steps
 
-If the committee agrees in principle, we propose to:
+The changes will be submitted through the process in Open Rails'
+`Docs/Contributing.md`:
 
-1. **Keep the changes current with Open Rails.** They apply to T1.6.1-610
-   and can be moved onto any version the committee chooses. None of the
-   problems fixed here are fixed in T1.6.1-610.
-2. **Submit separate pull requests, Part 1 first:** the bug fixes, and the
-   build fixes if the current source still needs them, then input
-   expansion and the train data API. Each can be reviewed and
-   accepted on its own.
-3. **Include performance measurements** for the `/api/v1` subscription,
-   taken with the Debug information HUD page on a typical x64 PC, with the
-   web server fix (section 1.9), to add to the ARM64 results in sections
-   4.1 and 4.4.
-4. **Agree the details of the train data API (section 4.1)** before it is
-   submitted: the data catalog (now complete for `v1`), the update rate,
-   the `player` id, how controls are listed, command semantics and access
-   control.
-5. **Review access control (section 4.5)** with the committee before
-   `/API/COMMANDS` and the train data API are released, including whether
-   the Switch Panel pages should follow the same setting.
-6. **Document the new endpoints** and the access setting in the Web Server
-   section of the Open Rails manual, alongside the existing ones.
+1. **One pull request per bug fix or feature,** from a public fork of
+   `openrails/openrails`, each on its own branch made from the default
+   branch and targeting it. Each change is moved from this fork onto the
+   current default branch first. None of the problems fixed here are fixed
+   in T1.6.1-610.
+2. **Part 1 first.** Each bug fix in section 1 gets a Launchpad bug report
+   (https://bugs.launchpad.net/or), linked in its pull request description.
+   The build fixes in section 2 are submitted only if the current source
+   still needs them.
+3. **Each feature in Part 2** (input expansion, section 3; train data API,
+   4.1; `/API/LOCOMOTIVEFILES`, 4.2; `EOT` row, 4.3; access control, 4.5)
+   gets:
+   - a roadmap card on Trello, or a link to the existing card or blueprint
+     for the "API for train data" proposal;
+   - a discussion in the Elvas Tower "OR General Feedback" forum, open at
+     least a week, with its points resolved;
+   - a draft pull request, marked ready for review when the discussion is
+     complete. It can be approved once the roadmap card is approved.
+4. **Order of the features:** access control (4.5) is submitted before, or
+   together with, input expansion and the train data API, because both let
+   a client drive the train.
+5. **Before each pull request is marked ready,** check it against the code
+   requirements in `Docs/Contributing.md`: C# 7.3, unit suffixes on every
+   measured value, and the multi-threading rules. The fixes in sections
+   1.6 and 4.1 use a lock on data shared with the web server thread; they
+   will be changed to the copy-and-replace pattern the guide describes if
+   the reviewers prefer it.
+6. **Performance measurements** for the `/api/v1` subscription, taken with
+   the Debug information HUD page on a typical x64 PC, go in the train data
+   API pull request, alongside the ARM64 results in sections 4.1 and 4.4.
+7. **Documentation:** each feature pull request updates the Web Server
+   section of the Open Rails manual for its endpoints and settings.
 
 Our recommendations:
 
