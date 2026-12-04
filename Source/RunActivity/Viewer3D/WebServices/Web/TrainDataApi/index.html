@@ -40,6 +40,7 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
     pre { background: #f4f4f4; padding: 8px; max-height: 420px; overflow: auto; }
     input[type=range] { width: 220px; }
     button { padding: 4px 12px; }
+    button.current { background: #2a6fdb; color: #fff; border-color: #2a6fdb; }
   </style>
 </head>
 <body>
@@ -84,11 +85,11 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
   <h2>Commands (POST /api/v1/commands/{id})</h2>
   <div class="bar">
     <button data-hold="ControlHorn">Horn (hold)</button>
-    <button data-hold="ControlBailOff">Engine brake bail off (hold)</button>
     <button data-pulse="ControlBellToggle">Bell</button>
     <button data-pulse="ControlAlerter">Alerter reset</button>
     <button data-pulse="ControlSanderToggle">Sander</button>
     <button data-pulse="ControlEmergencyPushButton">Emergency</button>
+    <button data-hold="ControlBailOff">Engine brake bail off (hold)</button>
   </div>
   <div id="actionResult"></div>
 
@@ -141,7 +142,45 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
     }
     const status = text => document.getElementById("status").textContent = text;
 
+    // The sliders and the position buttons follow the control values in the subscription, so they show where the controls
+    // really are (moved by the keyboard, another client or the simulation). A slider is not moved while it is being dragged.
+    const sliders = ["throttle", "dynamic-brake", "train-brake", "engine-brake"];
+    const positionControls = ["reverser", "headlight", "wipers"];
+    let dragging = null;
+    const fieldIndex = id => fields.indexOf(controls + "/" + id + " value");
+
+    function showControls(values) {
+      sliders.forEach(id => {
+        const value = values[fieldIndex(id)];
+        const slider = document.getElementById(id);
+        slider.disabled = value === null || value === undefined;     // the locomotive has no such control
+        if (dragging !== id && typeof value === "number") slider.value = value;
+      });
+      positionControls.forEach(id => {
+        const value = values[fieldIndex(id)];
+        document.querySelectorAll(`[data-control="${id}"]`).forEach(button =>
+          button.classList.toggle("current", typeof value === "number" && Math.round(value) === parseFloat(button.dataset.value)));
+      });
+    }
+
+    // Each slider's range comes from the control itself (GET .../controls/{id}: minimumValue, maximumValue)
+    async function loadRanges() {
+      for (const id of sliders) {
+        try {
+          const response = await fetch("/api/v1" + controls + "/" + id);
+          if (!response.ok) continue;
+          const control = await response.json();
+          const slider = document.getElementById(id);
+          if (typeof control.minimumValue === "number") slider.min = control.minimumValue;
+          if (typeof control.maximumValue === "number") slider.max = control.maximumValue;
+          slider.step = (slider.max - slider.min) / 100;
+        } catch (e) {
+        }
+      }
+    }
+
     function show(values) {
+      showControls(values);
       values.forEach((value, i) => {
         rows[i].className = value === null ? "null" : "";
         rows[i].textContent = value === null ? "null" : typeof value === "number" ? +value.toFixed(3) : JSON.stringify(value);
@@ -200,8 +239,12 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 
     document.getElementById("subscribe").onclick = subscribe;
     document.getElementById("unsubscribe").onclick = () => socket && socket.send(JSON.stringify({ type: "unsubscribe" }));
-    ["throttle", "dynamic-brake", "train-brake", "engine-brake"].forEach(id =>
-      document.getElementById(id).oninput = event => setControl(id, parseFloat(event.target.value)));
+    sliders.forEach(id => {
+      const slider = document.getElementById(id);
+      slider.oninput = event => setControl(id, parseFloat(event.target.value));
+      slider.onpointerdown = () => dragging = id;
+      slider.onpointerup = slider.onblur = () => { if (dragging === id) dragging = null; };
+    });
     document.querySelectorAll("[data-control]").forEach(button =>
       button.onclick = () => setControl(button.dataset.control, parseFloat(button.dataset.value)));
     document.querySelectorAll("[data-pulse]").forEach(button =>
@@ -213,6 +256,7 @@ along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
     document.getElementById("get").onclick = () => get(document.getElementById("url").value);
     document.querySelectorAll("[data-url]").forEach(button => button.onclick = () => get(button.dataset.url));
 
+    loadRanges();
     subscribe();
   </script>
 </body>
