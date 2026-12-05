@@ -68,6 +68,16 @@ namespace Orts.Viewer3D.WebServices
             while (Program.Viewer == null)
                 Thread.Sleep(1000);
 
+            // EmbedIO's console logger writes a line for every request. Open Rails has no console, so remove it.
+            try
+            {
+                Swan.Logging.Logger.UnregisterLogger<Swan.Logging.ConsoleLogger>();
+            }
+            catch (Exception)
+            {
+                // Not registered: nothing to remove.
+            }
+
             return new EmbedIO.WebServer(o => o
                     .WithUrlPrefixes(urls))
                 .WithModule(new SwitchPanelModule("/switchpanel", Program.Viewer))
@@ -82,16 +92,20 @@ namespace Orts.Viewer3D.WebServices
         /// <remarks>
         /// The Swan serializer used by EmbedIO does not serialize custom classes,
         /// so this callback replaces it with the Newtonsoft serializer.
+        /// The settings are made once: Newtonsoft caches its contracts in the resolver, so a new resolver for
+        /// every request repeated that reflection, and the garbage it made paused the simulation.
         /// </remarks>
+        private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings()
+        {
+            Formatting = Formatting.Indented,
+            ContractResolver = new XnaFriendlyResolver()
+        };
+
         private static async Task SerializationCallback(IHttpContext context, object data)
         {
             using (var text = context.OpenResponseText(new UTF8Encoding()))
             {
-                await text.WriteAsync(JsonConvert.SerializeObject(data, new JsonSerializerSettings()
-                {
-                    Formatting = Formatting.Indented,
-                    ContractResolver = new XnaFriendlyResolver()
-                }));
+                await text.WriteAsync(JsonConvert.SerializeObject(data, SerializerSettings));
             }
         }
         
