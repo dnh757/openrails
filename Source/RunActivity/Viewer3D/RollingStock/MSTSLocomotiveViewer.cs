@@ -276,16 +276,21 @@ namespace Orts.Viewer3D.RollingStock
                             Locomotive.SetEngineBrakePercent(val * 100);
                             break;
                         case CABViewControlTypes.FRONT_HLIGHT:
-                            // changing Headlight more than one step at a time doesn't work for some reason
-                            if (Locomotive.Headlight < val - 1)
                             {
-                                Locomotive.Headlight++;
-                                Locomotive.SignalEvent(Event.LightSwitchToggle);
-                            }
-                            if (Locomotive.Headlight > val - 1)
-                            {
-                                Locomotive.Headlight--;
-                                Locomotive.SignalEvent(Event.LightSwitchToggle);
+                                // Step until the requested position is reached; several steps can arrive between two frames.
+                                // The limit stops a bad value from looping for long.
+                                const int maxHeadlightSteps = 25;
+                                var headlightSteps = 0;
+                                while (Locomotive.Headlight < val - 1 && headlightSteps++ < maxHeadlightSteps)
+                                {
+                                    Locomotive.Headlight++;
+                                    Locomotive.SignalEvent(Event.LightSwitchToggle);
+                                }
+                                while (Locomotive.Headlight > val - 1 && headlightSteps++ < maxHeadlightSteps)
+                                {
+                                    Locomotive.Headlight--;
+                                    Locomotive.SignalEvent(Event.LightSwitchToggle);
+                                }
                             }
                             break;
                         case CABViewControlTypes.ORTS_SELECTED_SPEED_SELECTOR:
