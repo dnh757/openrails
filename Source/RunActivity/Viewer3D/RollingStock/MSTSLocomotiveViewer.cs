@@ -250,30 +250,57 @@ namespace Orts.Viewer3D.RollingStock
                     switch (kvp.Key.Item1.Type)
                     {
                         // Some cab controls need specific handling for better results
+                        // Moving the throttle, a brake or the reverser resets the alerter, as it does from the keyboard.
+                        // Only a real change counts, so a device that repeats the same value does not keep the alerter quiet.
                         case CABViewControlTypes.THROTTLE:
-                            Locomotive.SetThrottlePercentWithSound(val * 100);
+                            {
+                                var throttleBefore = Locomotive.ThrottleController.CurrentValue;
+                                Locomotive.SetThrottlePercentWithSound(val * 100);
+                                if (Locomotive.ThrottleController.CurrentValue != throttleBefore)
+                                    Locomotive.AlerterReset(TCSEvent.ThrottleChanged);
+                            }
                             break;
                         case CABViewControlTypes.DIRECTION:
-                            if (Locomotive is MSTSSteamLocomotive steam)
                             {
-                                steam.SetCutoffPercent(val * 100);
+                                var directionBefore = Locomotive.Direction;
+                                if (Locomotive is MSTSSteamLocomotive steam)
+                                {
+                                    steam.SetCutoffPercent(val * 100);
+                                }
+                                else if (val > 0.5f)
+                                    Locomotive.SetDirection(Direction.Forward);
+                                else if (val < -0.5f)
+                                    Locomotive.SetDirection(Direction.Reverse);
+                                else
+                                    Locomotive.SetDirection(Direction.N);
+                                if (Locomotive.Direction != directionBefore)
+                                    Locomotive.AlerterReset(TCSEvent.ReverserChanged);
                             }
-                            else if (val > 0.5f)
-                                Locomotive.SetDirection(Direction.Forward);
-                            else if (val < -0.5f)
-                                Locomotive.SetDirection(Direction.Reverse);
-                            else
-                                Locomotive.SetDirection(Direction.N);
                             break;
                         case CABViewControlTypes.TRAIN_BRAKE:
-                            Locomotive.SetTrainBrakePercent(val * 100);
+                            {
+                                var trainBrakeBefore = Locomotive.TrainBrakeController?.CurrentValue;
+                                Locomotive.SetTrainBrakePercent(val * 100);
+                                if (Locomotive.TrainBrakeController?.CurrentValue != trainBrakeBefore)
+                                    Locomotive.AlerterReset(TCSEvent.TrainBrakeChanged);
+                            }
                             break;
                         case CABViewControlTypes.DYNAMIC_BRAKE:
-                            if (Locomotive.CombinedControlType != MSTSLocomotive.CombinedControl.ThrottleAir)
-                                Locomotive.SetDynamicBrakePercentWithSound(val * 100);
+                            {
+                                var dynamicBrakeBefore = Locomotive.DynamicBrakeController?.CurrentValue;
+                                if (Locomotive.CombinedControlType != MSTSLocomotive.CombinedControl.ThrottleAir)
+                                    Locomotive.SetDynamicBrakePercentWithSound(val * 100);
+                                if (Locomotive.DynamicBrakeController?.CurrentValue != dynamicBrakeBefore)
+                                    Locomotive.AlerterReset(TCSEvent.DynamicBrakeChanged);
+                            }
                             break;
                         case CABViewControlTypes.ENGINE_BRAKE:
-                            Locomotive.SetEngineBrakePercent(val * 100);
+                            {
+                                var engineBrakeBefore = Locomotive.EngineBrakeController?.CurrentValue;
+                                Locomotive.SetEngineBrakePercent(val * 100);
+                                if (Locomotive.EngineBrakeController?.CurrentValue != engineBrakeBefore)
+                                    Locomotive.AlerterReset(TCSEvent.EngineBrakeChanged);
+                            }
                             break;
                         case CABViewControlTypes.FRONT_HLIGHT:
                             // changing Headlight more than one step at a time doesn't work for some reason
