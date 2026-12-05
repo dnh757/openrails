@@ -14681,12 +14681,25 @@ namespace Orts.Simulation.Physics
 
             if (thisSection.CircuitState.TrainOccupy.Count > 0)
             {
-                List<TrainRouted> allTrains = thisSection.CircuitState.TrainsOccupying();
-                int trainno = allTrains[0].Train.Number;
-                returnString = String.Concat(returnString, trainno.ToString());
-                if (allTrains.Count > 1)
+                // Also reached from the web server thread (/API/HUD/7). TrainsOccupying() refills one list shared with the
+                // simulation thread, which may be enumerating it, so take a private copy instead.
+                List<TrainRouted> allTrains = null;
+                try
                 {
-                    returnString = String.Concat(returnString, "&");
+                    allTrains = new List<TrainRouted>(thisSection.CircuitState.TrainOccupy.Keys);
+                }
+                catch (InvalidOperationException)
+                {
+                    // The simulation thread changed the dictionary during the copy; leave the train number out this time.
+                }
+                if (allTrains != null && allTrains.Count > 0)
+                {
+                    int trainno = allTrains[0].Train.Number;
+                    returnString = String.Concat(returnString, trainno.ToString());
+                    if (allTrains.Count > 1)
+                    {
+                        returnString = String.Concat(returnString, "&");
+                    }
                 }
             }
 
@@ -15174,6 +15187,24 @@ namespace Orts.Simulation.Physics
         /// Create TrackInfoObject for information in TrackMonitor window
         /// </summary>
         public TrainInfo GetTrainInfo()
+        {
+            // Also called from the web server thread while the simulation changes the signal and speed post lists,
+            // which throws InvalidOperationException. Another attempt almost always succeeds.
+            const int maxAttempts = 3;
+            for (var attempt = 1; attempt < maxAttempts; attempt++)
+            {
+                try
+                {
+                    return GetTrainInfoOnce();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+            return GetTrainInfoOnce();
+        }
+
+        private TrainInfo GetTrainInfoOnce()
         {
             // This may occur just  after player train switching 
             if (IsActualPlayerTrain && PlayerTrainSignals == null)
