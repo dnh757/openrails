@@ -265,7 +265,13 @@ namespace Orts.Viewer3D.RollingStock
                                 var requestedDirection = val > 0.5f ? Direction.Forward : val < -0.5f ? Direction.Reverse : Direction.N;
                                 // Refused while the throttle winds down to idle. The device does not send the value again until
                                 // its handle moves, so keep it and retry each frame until it is applied or a new value replaces it.
-                                commandRefused = !Locomotive.SetDirection(requestedDirection);
+                                // As from the keyboard (ReverserControlForwards and ReverserControlBackwards), Forward and Reverse
+                                // are refused while the dynamic brake is applied. A move to neutral is never refused.
+                                if (requestedDirection != Direction.N && Locomotive.Direction != requestedDirection
+                                    && Locomotive.DynamicBrakeController?.CurrentValue > 0)
+                                    commandRefused = true;
+                                else
+                                    commandRefused = !Locomotive.SetDirection(requestedDirection);
                             }
                             break;
                         case CABViewControlTypes.TRAIN_BRAKE:
