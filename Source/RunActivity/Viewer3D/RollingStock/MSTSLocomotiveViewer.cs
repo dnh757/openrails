@@ -310,6 +310,8 @@ namespace Orts.Viewer3D.RollingStock
                             }
                             break;
                     }
+                    // Cleared here, on the entry just applied, so a change cannot be cleared before it has been read.
+                    kvp.Value.Changed = false;
                 }
             }
 

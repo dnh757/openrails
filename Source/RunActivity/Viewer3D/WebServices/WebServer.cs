@@ -292,6 +292,8 @@ namespace Orts.Viewer3D.WebServices
                     dev.CabControls = controls;
                 }
                 state.Value = (float)control.Value;
+                // Apply every POST, even when the value equals the last one posted: the control may have been moved since by other means.
+                state.Changed = true;
             }
         }
         #endregion

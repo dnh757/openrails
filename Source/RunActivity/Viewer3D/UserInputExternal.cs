@@ -46,10 +46,8 @@ namespace Orts.Viewer3D
                     button.Changed = false;
                 }
             }
-            foreach (var control in CabControls.Values)
-            {
-                control.Changed = false;
-            }
+            // A cab control's Changed flag is cleared by MSTSLocomotiveViewer.HandleUserInput when it applies the value.
+            // Clearing it here could clear a control added by the web server after HandleUserInput had read the dictionary.
         }
         public void RegisterCommand(UserCommand command, ExternalDeviceButton button)
         {
@@ -117,7 +115,8 @@ namespace Orts.Viewer3D
     }
     public class ExternalDeviceCabControl
     {
-        float value;
+        // Starts as NaN, which never equals a real value, so the first value set is always seen as a change (0 included).
+        float value = float.NaN;
         public bool Changed;
         public float Value
         {
