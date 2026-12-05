@@ -247,6 +247,8 @@ namespace Orts.Viewer3D.RollingStock
                 {
                     if (!kvp.Value.Changed) continue;
                     float val = kvp.Value.Value;
+                    // Set when the reverser refuses the change; the value then stays pending and is tried again next frame.
+                    var commandRefused = false;
                     switch (kvp.Key.Item1.Type)
                     {
                         // Some cab controls need specific handling for better results
@@ -258,12 +260,13 @@ namespace Orts.Viewer3D.RollingStock
                             {
                                 steam.SetCutoffPercent(val * 100);
                             }
-                            else if (val > 0.5f)
-                                Locomotive.SetDirection(Direction.Forward);
-                            else if (val < -0.5f)
-                                Locomotive.SetDirection(Direction.Reverse);
                             else
-                                Locomotive.SetDirection(Direction.N);
+                            {
+                                var requestedDirection = val > 0.5f ? Direction.Forward : val < -0.5f ? Direction.Reverse : Direction.N;
+                                // Refused while the throttle winds down to idle. The device does not send the value again until
+                                // its handle moves, so keep it and retry each frame until it is applied or a new value replaces it.
+                                commandRefused = !Locomotive.SetDirection(requestedDirection);
+                            }
                             break;
                         case CABViewControlTypes.TRAIN_BRAKE:
                             Locomotive.SetTrainBrakePercent(val * 100);
@@ -311,7 +314,8 @@ namespace Orts.Viewer3D.RollingStock
                             break;
                     }
                     // Cleared here, on the entry just applied, so a change cannot be cleared before it has been read.
-                    kvp.Value.Changed = false;
+                    if (!commandRefused)
+                        kvp.Value.Changed = false;
                 }
             }
 

@@ -3661,38 +3661,44 @@ namespace Orts.Simulation.RollingStocks
         }
 
         #region Reverser
-        public void SetDirection(Direction direction)
+        /// <summary>
+        /// Sets the reverser direction. Refused while the throttle is above idle.
+        /// </summary>
+        /// <returns>True when the locomotive is in the requested direction; false when the throttle check refused the change.</returns>
+        public bool SetDirection(Direction direction)
         {
-            if (Direction != direction && ThrottlePercent < 1)
+            if (Direction == direction)
+                return true;
+            if (ThrottlePercent >= 1)
+                return false;
+
+            Direction = direction;
+            switch (direction)
             {
-                Direction = direction;
-                switch (direction)
-                {
-                    case Direction.Reverse: SignalEvent(Event.ReverserToForwardBackward); break;
-                    case Direction.N: SignalEvent(Event.ReverserToNeutral); break;
-                    case Direction.Forward: SignalEvent(Event.ReverserToForwardBackward); break;
-                }
-                // passes event also to other locomotives
-                foreach (TrainCar car in Train.Cars)
-                {
-                    var loco = car as MSTSLocomotive;
-                    //                    if (loco != null && car != this && loco.AcceptMUSignals)
-                    if (loco != null && car != this && loco.RemoteControlGroup >= 0)
-                        switch (direction)
-                        {
-                            case Direction.Reverse: loco.SignalEvent(Event.ReverserToForwardBackward); break;
-                            case Direction.N: loco.SignalEvent(Event.ReverserToNeutral); break;
-                            case Direction.Forward: loco.SignalEvent(Event.ReverserToForwardBackward); break;
-                        }
-
-                }
-                SignalEvent(Event.ReverserChange);
-                if (direction == Direction.Forward)
-                    Train.MUReverserPercent = 100;
-                else
-                    Train.MUReverserPercent = -100;
+                case Direction.Reverse: SignalEvent(Event.ReverserToForwardBackward); break;
+                case Direction.N: SignalEvent(Event.ReverserToNeutral); break;
+                case Direction.Forward: SignalEvent(Event.ReverserToForwardBackward); break;
             }
+            // passes event also to other locomotives
+            foreach (TrainCar car in Train.Cars)
+            {
+                var loco = car as MSTSLocomotive;
+                //                    if (loco != null && car != this && loco.AcceptMUSignals)
+                if (loco != null && car != this && loco.RemoteControlGroup >= 0)
+                    switch (direction)
+                    {
+                        case Direction.Reverse: loco.SignalEvent(Event.ReverserToForwardBackward); break;
+                        case Direction.N: loco.SignalEvent(Event.ReverserToNeutral); break;
+                        case Direction.Forward: loco.SignalEvent(Event.ReverserToForwardBackward); break;
+                    }
 
+            }
+            SignalEvent(Event.ReverserChange);
+            if (direction == Direction.Forward)
+                Train.MUReverserPercent = 100;
+            else
+                Train.MUReverserPercent = -100;
+            return true;
         }
 
         public virtual void StartReverseIncrease(float? target)
