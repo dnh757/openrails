@@ -272,13 +272,6 @@ namespace Orts.Viewer3D.WebServices
         #endregion
 
 
-        #region /API/LOCOMOTIVESTATUS
-        // Every value of the player locomotive and train in one reply, read from the simulation objects (not the HUD or the cab view). See LocomotiveStatus.cs.
-        [Route(HttpVerbs.Get, "/LOCOMOTIVESTATUS")]
-        public LocomotiveStatus LocomotiveStatus() => Viewer.GetWebLocomotiveStatus();
-        #endregion
-
-
         #region /API/LOCOMOTIVEFILES
         // The player locomotive's .eng file as text. See LocomotiveFiles.cs.
         [Route(HttpVerbs.Get, "/LOCOMOTIVEFILES")]
@@ -288,7 +281,7 @@ namespace Orts.Viewer3D.WebServices
 
         #region /API/TRAINDRIVINGDISPLAY
         [Route(HttpVerbs.Get, "/TRAINDRIVINGDISPLAY")]
-        public IEnumerable<TrainDrivingDisplay.ListLabel> TrainDrivingDisplay([QueryField] bool normalText, [QueryField] bool external) => Viewer.TrainDrivingDisplayList(normalText, external);   // external=true adds the read-only External rows (brake notches, feed valve), see TrainDrivingDisplay.AddExternalRows
+        public IEnumerable<TrainDrivingDisplay.ListLabel> TrainDrivingDisplay([QueryField] bool normalText) => Viewer.TrainDrivingDisplayList(normalText);
         #endregion
 
         #region /API/TRAINDPUDISPLAY
@@ -324,68 +317,30 @@ namespace Orts.Viewer3D.WebServices
             var dev = UserInput.WebDeviceState;
             foreach (var control in data)
             {
-                // ExternalDeviceState.SetCabControl sets the value and forces Changed (see the note below); the /api/v1 control actions use it too.
+                // Every POST is applied, even when the value equals the last one posted: the control may have been moved since by other means.
+                // SetCabControl sets the value and Changed; the /api/v1 control actions use it too.
                 dev.SetCabControl(new CabViewControlType(control.TypeName), control.ControlIndex, (float)control.Value);
-                // FIX 20260920: Auto Brake's graduated notches (1st Service, Full Service, etc.)
-                // are reached entirely through /API/COMMANDS' ControlTrainBrakeIncrease/Decrease
-                // pulses (see MSTSLocomotiveViewer.UserInputCommands), which never touch this
-                // CabControls dictionary at all. So once Release (Value=0.0) is posted here once,
-                // this ExternalDeviceCabControl's cached value sits at 0.0 indefinitely - nothing
-                // else ever POSTs a different value to it while the handle walks the graduated
-                // zone via commands instead. The very next time the handle returns to Release and
-                // posts the SAME 0.0 again, Value's setter (see ExternalDeviceCabControl.Value in
-                // UserInputExternal.cs) sees no numeric change from its stale cached copy and never
-                // sets Changed - so HandleUserInput() silently skips re-applying it, even though the
-                // locomotive's actual brake position has since moved far from 0 via the commands
-                // path. Confirmed against a control stand's own log: the first Release after startup worked,
-                // but every subsequent Release attempted from within the graduated Service zone was
-                // silently dropped, leaving the train brake notch frozen exactly where the pulses
-                // had last left it. A /API/CABCONTROLS POST is an explicit, infrequent, deliberate
-                // command from an external controller (unlike RailDriver's own continuous polling
-                // loop, which still benefits from the Value setter's own dedup) - the caller is
-                // asserting the desired state and expects it applied regardless of whether some
-                // other path already moved the real value away from what this dictionary entry
-                // last cached, so force Changed here unconditionally rather than relying on the
-                // Value setter's equality check (done in ExternalDeviceState.SetCabControl).
             }
         }
         #endregion
 
         #region /API/COMMANDS
-        // External control: generic UserCommand injection, independent of CabView (.cvf)
-        // content. Unlike /API/CABCONTROLS (limited to a handful of CabViewControlTypes
-        // and whatever discrete controls the current cab happens to render), this
-        // accepts ANY UserCommand name (see ORTS.Common.Input.UserCommand) - e.g. horn,
-        // sanders, pantograph raise/lower, bell, headlight, DPU commands, etc.
+        // Presses and releases any UserCommand, whatever the cab view (.cvf) contains, through the same path RailDriver buttons use.
+        // /API/CABCONTROLS handles only a few control types plus the controls the current cab view draws.
         //
         // Note: to see the JSON, use "localhost:2150/API/COMMANDS" - Beware: case matters
 
         [Route(HttpVerbs.Get, "/COMMANDS")]
         public IEnumerable<CommandValue> Commands() => UserInput.WebDeviceState.GetWebCommandValueList();
 
-        // SetCommands() expects a request passing an array of CommandValuePost objects
-        // using JSON. For example:
-        // [{ "Command": "ControlHornToggle"  // A UserCommand name - must match the enum exactly.
-        //  , "Pressed": true                 // true = button down, false = button up.
+        // SetCommands() expects a request passing an array of CommandValuePost objects using JSON. For example:
+        // [{ "Command": "ControlHorn"  // A UserCommand name - must match the enum exactly.
+        //  , "Pressed": true          // true = button down, false = button up.
         //  }
         // ]
-        // A press-and-release (e.g. toggling the horn) is two calls: Pressed=true then
-        // Pressed=false, mirroring how a physical button reports edge transitions.
-        //
-        // A small number of "Command" values are NOT UserCommand enum members. These are
-        // EOT (End of Train device) actions - CommTest/Disarm/ArmTwoWay - which in the base
-        // game are only reachable by mouse-clicking their CabViewControlType on a rendered
-        // cab view (see MSTSLocomotiveViewer's cabview mouse-click handler). There is no
-        // UserCommand/keyboard binding for them at all. Rather than plumb a whole new
-        // UserCommand + keybinding through ORTS.Settings/InputSettings just to reuse the
-        // generic path above, we special-case their three action names here and invoke the
-        // same Command classes (EOTCommTestCommand/EOTDisarmCommand/EOTArmTwoWayCommand)
-        // the mouse handler already uses. Their static Receiver is kept up to date whenever
-        // the player locomotive changes (see Simulator.cs), exactly like every other
-        // Command class used elsewhere in this file, so simply constructing one here (on
-        // Pressed=true; these are momentary button actions, so Pressed=false is a no-op)
-        // triggers the action with no further wiring required.
-        // Also used by the /api/v1 commands (WebServices/ApiV1/TrainDataItems.cs).
+        // A press and release is two posts, Pressed=true then Pressed=false, as a physical button reports them.
+        // The End-of-Train actions Comm Test, Disarm and Arm Two-Way have no UserCommand (only mouse buttons), so they are accepted by
+        // name and run the same Command classes as the mouse (on Pressed=true only). Also used by the /api/v1 commands.
         internal static readonly Dictionary<string, Action<Viewer>> EOTActions = new Dictionary<string, Action<Viewer>>
         {
             { "EOTCommTest",  (viewer) => new EOTCommTestCommand(viewer.Log) },
@@ -416,9 +371,7 @@ namespace Orts.Viewer3D.WebServices
                 }
                 else
                 {
-                    // Surface bad/misspelled UserCommand names in the response instead
-                    // of silently dropping them - a typo should not look identical to
-                    // "posted fine, nothing happened."
+                    // Names that are not recognized are returned in the reply instead of being silently ignored.
                     unrecognized.Add(command.Command);
                 }
             }

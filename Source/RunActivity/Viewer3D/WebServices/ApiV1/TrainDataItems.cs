@@ -20,7 +20,7 @@
 // (TrainDataSubscriptionModule.cs). See README.md in this folder for the design notes and the open points this demonstration settles.
 //
 // Every item is built as an ordered dictionary of lower camel case properties, so the REST reply and a subscription field read the same
-// names. The values come from the same code as /API/LOCOMOTIVESTATUS (LocomotiveStatus.cs), so the catalog is the same.
+// names. The locomotive and train values come from LocomotiveStatus.cs.
 // Read-only except Apply*Action, which only hands values to UserInput.WebDeviceState, as /API/CABCONTROLS and /API/COMMANDS do; the
 // update thread applies them on its next frame.
 
@@ -425,7 +425,7 @@ namespace Orts.Viewer3D.WebServices.ApiV1
             item["type"] = train.TrainType.ToString();
             item["cars"] = cars.Select(CarPath).ToList();
             item["speedMpS"] = Math.Abs(train.SpeedMpS);
-            // Length, car count, last car and EOT values, as /API/LOCOMOTIVESTATUS (seen from the player locomotive, or the lead locomotive)
+            // Length, car count, last car and EOT values (seen from the player locomotive, or the lead locomotive)
             var locomotive = isPlayerTrain ? PlayerLocomotive(viewer) : train.LeadLocomotive as MSTSLocomotive;
             AddFields(item, LocomotiveStatusExtensions.GetTrain(locomotive, train), TrainRenames);
             // Route, distributed power, and the signals and route ahead
@@ -455,7 +455,7 @@ namespace Orts.Viewer3D.WebServices.ApiV1
             TrainDataCatalog.AddCar(item, car, car.Train != null ? Cars(car.Train).IndexOf(car) : -1);
             if (locomotive != null)
             {
-                // The whole /API/LOCOMOTIVESTATUS catalog for a locomotive (Locomotive, Brakes and Safety parts)
+                // The locomotive catalog (Locomotive, Brakes and Safety parts, LocomotiveStatus.cs)
                 AddFields(item, LocomotiveStatusExtensions.GetLocomotive(viewer, locomotive), LocomotiveRenames);
                 AddFields(item, LocomotiveStatusExtensions.GetBrakes(locomotive, locomotive.Train), BrakesRenames);
                 AddFields(item, LocomotiveStatusExtensions.GetSafety(viewer, locomotive), null);

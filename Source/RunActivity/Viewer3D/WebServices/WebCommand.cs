@@ -15,22 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 //
-// ===========================================================================================
-//      External control: generic UserCommand injection over the web API.
-//
-//      /API/CABCONTROLS is limited to the small set of CabViewControlTypes that
-//      MSTSLocomotiveViewer.HandleUserInput() knows how to act on directly, plus
-//      whatever controls happen to be rendered from the current locomotive's CabView
-//      (.cvf) file. That leaves out most of the ~150 UserCommand actions (horn,
-//      sanders, pantograph, DPU commands, etc.) for locomotives whose cab views don't
-//      define a matching discrete control.
-//
-//      UserInput.WebDeviceState (an ExternalDeviceState) already has a general-purpose
-//      Commands dictionary and IsPressed/IsReleased/IsDown API - the same mechanism
-//      RailDriver hardware buttons use - but nothing populated it and UserInput's own
-//      dispatch methods never consulted it. This file adds the missing web-facing
-//      read/write surface; UserInput.cs was changed separately to consult it.
-// ===========================================================================================
+// /API/COMMANDS: presses and releases any UserCommand from the Web API through UserInput.WebDeviceState, the same
+// ExternalDeviceState mechanism RailDriver buttons use, whatever the cab view (.cvf) contains.
 
 using ORTS.Common.Input;
 using System.Collections.Generic;

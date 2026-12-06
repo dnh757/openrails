@@ -15,11 +15,10 @@
 // You should have received a copy of the GNU General Public License
 // along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 
-// LOCOMOTIVEFILES: /API/LOCOMOTIVEFILES returns the player locomotive's .eng file as text, so an external control stand can read details the
+// LOCOMOTIVEFILES: /API/LOCOMOTIVEFILES returns the player locomotive's .eng file as text, so an external client can read details the
 // simulation does not publish (VigilanceMonitor block, brake controller, current limits). The .cvf is not returned: a cab view can leave
-// controls out, so it is no source of locomotive specifics, and what it does carry, such as the load meter range, Open Rails already copies into the
-// locomotive and /API/LOCOMOTIVESTATUS sends). It takes no file name from the caller: it can only return the file of the locomotive being driven.
-// Ask it when /API/LOCOMOTIVESTATUS Locomotive.File changes, not every cycle.
+// controls out, so it is no reliable source of locomotive data. It takes no file name from the caller: it can only return the file of the
+// locomotive being driven. Ask for it when the locomotive's file changes, not every cycle.
 
 using Orts.Simulation.RollingStocks;
 using System;

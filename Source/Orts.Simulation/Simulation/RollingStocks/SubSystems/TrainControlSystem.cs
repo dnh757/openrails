@@ -1336,7 +1336,7 @@ namespace Orts.Simulation.RollingStocks.SubSystems
             }
         }
 
-        // External control (read-only, for the web API /API/TRAINDRIVINGDISPLAY?external=true and /API/LOCOMOTIVESTATUS): the alerter state and the seconds left before the penalty.
+        // Read-only, for the train data API (/api/v1): the alerter state and the seconds left before the penalty.
         public string ExternalVigilanceState => VigilanceMonitor == null ? "None" : VigilanceMonitorState.ToString();
         public float ExternalVigilanceAlarmTimeS => VigilanceMonitor?.AlarmTimeS ?? 0;
         public float ExternalVigilancePenaltyInS

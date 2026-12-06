@@ -186,7 +186,7 @@ namespace Orts.Viewer3D.WebServices
         /// </summary>
         /// <param name="viewer">The Viewer to read train data from.</param>
         /// <returns>A list of <see cref="ListLabel"/>s, one per row of the popup.</returns>
-        public static IEnumerable<ListLabel> TrainDrivingDisplayList(this Viewer viewer, bool normalTextMode = true, bool externalRows = false)
+        public static IEnumerable<ListLabel> TrainDrivingDisplayList(this Viewer viewer, bool normalTextMode = true)
         {
             bool useMetric = viewer.MilepostUnitsMetric;
             var labels = new List<ListLabel>();
@@ -405,16 +405,7 @@ namespace Orts.Viewer3D.WebServices
                 });
             }
 
-            // EOT - added 20260921 per an external Web API consumer's need (external control-stand
-            // project) to distinguish "no EOT device attached" from "attached but not yet fully
-            // armed" generically, independent of the current locomotive's CabView. Mirrors the
-            // existing, native-UI-only equivalent in TrainDrivingWindow.cs verbatim (same
-            // train.EOT != null guard, same EOTState.ToString() value) - that popup already shows
-            // exactly this, non-CVF-dependent; this Web-exposed twin was simply missing the block.
-            // Only emitted when a virtual EOT device is actually mounted (EOTMountCommand/the EOT
-            // List window), matching the native popup's own behavior of omitting the row entirely
-            // otherwise, rather than reporting a stand-in "no EOT" value that could be confused
-            // with a real EOTstate name.
+            // EOT, as the Train Driving window shows it; only when the train has an EOT.
             if (train.EOT != null)
             {
                 AddLabel(new ListLabel
@@ -1094,68 +1085,7 @@ namespace Orts.Viewer3D.WebServices
             }
 
             AddLabel(new ListLabel());
-            if (externalRows)
-                AddExternalRows(labels, locomotive);
             return labels;
-        }
-
-        // EXTERNAL ROWS: an external control stand (for example a hardware cab)
-        // sets its Auto Brake handle positions from the current engine's train brake notches, and uses the engine's real feed valve setting.
-        // Read-only. The rows are added only when the request has external=true (/API/TRAINDRIVINGDISPLAY?normalText=true&external=true), so the browser Train Driving
-        // page and the in-game windows are unchanged. Every number is written with the invariant culture.
-        //   External Engine         the lead engine's file name (a client re-reads the notches when it changes)
-        //   External Brake Notches  "Type,Percent,Smooth,Name;..." in .eng order. Percent is the TRAIN_BRAKE percent at which the notch starts, worked out the way
-        //                       MSTSNotchController.SetPercent turns a percent into a controller value (scaled by the Emergency notch value when the last notch
-        //                       is Emergency, otherwise by the controller maximum). Smooth is 1 or 0.
-        //   External Feed Valve     TrainBrakesControllerMaxSystemPressure (PSI)
-        //   External Min Reduction  TrainBrakesControllerMinPressureReduction (PSI)
-        //   External Full Reduction TrainBrakesControllerFullServicePressureDrop (PSI)
-        //   External Main Res Max   AirBrakesMainMaxAirPressure (PSI)
-        //   External Alerter State  None (no VigilanceMonitor), Disabled, StandBy, Alarm, Emergency, or Custom (a custom TCS script)
-        //   External Alerter Seconds  seconds left before the penalty (-1 = not counting)
-        //   External Alerter Alarm Time  VigilanceMonitor alarm time (s)
-        //   External Compressor     On or Off: whether the lead engine's air compressor is running (MSTSLocomotive.CompressorIsOn, the HUD's Compressor value)
-        private static void AddExternalRows(List<ListLabel> labels, MSTSLocomotive locomotive)
-        {
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            void Row(string name, string value) => labels.Add(new ListLabel { FirstCol = name, LastCol = value ?? "", SymbolCol = "", KeyPressed = "" });
-            if (locomotive == null)
-                return;
-            Row("External Engine", System.IO.Path.GetFileName(locomotive.WagFilePath ?? ""));
-            // The air compressor, for a control stand's compressor lamp. Sent before the brake controller check so it is always there.
-            Row("External Compressor", locomotive.CompressorIsOn ? "On" : "Off");
-            var controller = locomotive.TrainBrakeController;
-            if (controller == null || !controller.IsValid())
-                return;
-            var notches = controller.Notches;
-            if (notches != null && notches.Count > 0)
-            {
-                var last = notches[notches.Count - 1];
-                float scale = last.Type == ORTS.Scripting.Api.ControllerState.Emergency ? last.Value : controller.MaximumValue;
-                if (scale <= 0)
-                    scale = 1;
-                var parts = new List<string>();
-                foreach (var notch in notches)
-                {
-                    var name = (notch.GetName() ?? "").Replace(";", " ").Replace(",", " ");
-                    parts.Add(string.Format(inv, "{0},{1:F2},{2},{3}", notch.Type, 100 * notch.Value / scale, notch.Smooth ? 1 : 0, name));
-                }
-                Row("External Brake Notches", string.Join(";", parts));
-            }
-            Row("External Feed Valve", controller.MaxPressurePSI.ToString("F1", inv));
-            Row("External Min Reduction", controller.MinReductionPSI.ToString("F1", inv));
-            Row("External Full Reduction", controller.FullServReductionPSI.ToString("F1", inv));
-            Row("External Main Res Max", locomotive.MaxMainResPressurePSI.ToString("F1", inv));
-            // The alerter (built-in train control system only; a custom TCS script keeps its own timers, so the state is "Custom" and no seconds are sent)
-            var tcs = locomotive.TrainControlSystem?.DefaultScript;
-            if (tcs == null)
-                Row("External Alerter State", "Custom");
-            else
-            {
-                Row("External Alerter State", tcs.ExternalVigilanceState);
-                Row("External Alerter Seconds", tcs.ExternalVigilancePenaltyInS.ToString("F1", inv));
-                Row("External Alerter Alarm Time", tcs.ExternalVigilanceAlarmTimeS.ToString("F1", inv));
-            }
         }
 
         private static string Round(float x) => $"{Math.Round(x):F0}";

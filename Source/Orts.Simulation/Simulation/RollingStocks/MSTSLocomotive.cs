@@ -3661,22 +3661,10 @@ namespace Orts.Simulation.RollingStocks
         }
 
         #region Reverser
-        // FEEDBACK, added 20260922 WPK, for external control stands (see
-        // ORTS_Architecture_Committee_Report.md for the full writeup): this method used to be void and
-        // silently did nothing whenever ThrottlePercent >= 1 - correct behavior (don't move the reverser
-        // under power), but with zero way for a caller to tell "applied" apart from "silently rejected".
-        // A human at the keyboard/lever gets an audible cue for a *rejected* attempt regardless of outcome
-        // (see StartReverseIncrease/StartReverseDecrease's unconditional Simulator.Confirmer.Confirm calls
-        // below), but MSTSLocomotiveViewer.HandleUserInput()'s external-device (Web API/RailDriver)
-        // CABViewControlTypes.DIRECTION case calls this directly with no feedback of any kind - an
-        // external control-stand device has no way to know its reverser command was dropped versus
-        // applied. Returning whether the direction ended up as requested (already-there counts as
-        // success; blocked-by-throttle is the only failure case) lets a caller distinguish the two - this
-        // is purely additive: every existing call site (StartReverseIncrease/StartReverseDecrease here,
-        // MSTSDieselLocomotive.cs, MSTSElectricLocomotive.cs, MSTSLocomotiveViewer.cs) invokes this as a
-        // statement and discards the return value today, identical to when it was void. The body below is
-        // byte-for-byte the original "apply" logic, unindented one level - only the two guard conditions
-        // that used to be ANDed into one silent no-op are now distinct, named early returns.
+        /// <summary>
+        /// Sets the reverser direction. Refused while the throttle is above idle.
+        /// </summary>
+        /// <returns>True when the locomotive is in the requested direction; false when the throttle check refused the change.</returns>
         public bool SetDirection(Direction direction)
         {
             if (Direction == direction)

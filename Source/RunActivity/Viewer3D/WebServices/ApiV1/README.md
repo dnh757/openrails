@@ -62,8 +62,7 @@ Property names are lower camel case with a unit suffix on numbers. Every object 
   "ControlCar", "Other"), `file`, `carId`, `cabs` (paths), `lengthM`, `massKg`, `flipped`, `speedMpS`, `brakePipePSI`,
   `brakeCylinderPSI`, `handBrake`, and for every car `index` (position in the train, from 1), `mainReservoirPipePSI`,
   `brakeSkid`, `couplerForceN`, `gradePercent`, `bearingTemperatureC`, `hotBox`, `leftDoor`, `rightDoor`, `pantographState`, and
-  its position (`tileX`, `tileZ`, `x`, `y`, `z`, in route coordinates). A locomotive also has every value of
-  `/API/LOCOMOTIVESTATUS`:
+  its position (`tileX`, `tileZ`, `x`, `y`, `z`, in route coordinates). A locomotive also has:
   - Locomotive: `maxSpeedMpS`, `accelerationMpSS`, `direction`, `throttlePercent`, `throttleNotch`, `dynamicBrakePercent`,
     `dynamicBrakeStatus`, `dynamicBrakeActive`, `amps`, `loadPercent`, `maxAmps`, `maxDynamicBrakeAmps`, `tractiveForceN`,
     `dynamicBrakeForceN`, `horn`, `bell`, `sander`, `sanderBlocked`, `wheelSlip`, `headlight`, `compressor`, `engineRpm`,

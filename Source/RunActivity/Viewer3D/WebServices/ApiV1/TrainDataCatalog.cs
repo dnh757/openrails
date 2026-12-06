@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 
-// TRAIN DATA API, VERSION 1: the rest of the data catalog, beyond the /API/LOCOMOTIVESTATUS values (see README.md in this folder):
+// TRAIN DATA API, VERSION 1: the rest of the data catalog, beyond the values in LocomotiveStatus.cs (see README.md in this folder):
 // every car, steam locomotives, electric locomotives, distributed power, and the signals and route ahead of a train.
 // Read-only. Units are fixed: pressure PSI, speed m/s, distance m, mass kg, volume liters, force N, voltage V, temperature °C.
 // A value an object does not have is left out of that object (so a subscription field for it reads null).

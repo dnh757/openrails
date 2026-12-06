@@ -15,10 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Open Rails.  If not, see <http://www.gnu.org/licenses/>.
 
-// LOCOMOTIVESTATUS: /API/LOCOMOTIVESTATUS returns, in one reply, every value an external control stand (a hardware cab or another program that
-// drives Open Rails through the Web API) reads from the player locomotive and train. It follows the other JSON endpoints: a public struct
-// serialized by the web server and filled by an extension of Viewer. The values are read straight from the simulation objects, the same
-// ones the cab gauges and the HUD use, so they do not depend on what the cab view (.cvf) draws or on HUD wording.
+// The locomotive and train values of the train data API (/api/v1, see ApiV1/TrainDataItems.cs). The values are read straight from the
+// simulation objects, the same ones the cab gauges and the HUD use, so they do not depend on what the cab view (.cvf) draws or on HUD wording.
 // Units are fixed: pressure PSI, speed m/s, acceleration m/s/s, distance m, fuel liters, force N, current A, time s, air flow cubic feet per minute.
 // A value the locomotive does not have (for example no diesel engine, no VigilanceMonitor, no EOT) is null.
 // Read-only: nothing here changes the simulation.
@@ -290,7 +288,7 @@ namespace Orts.Viewer3D.WebServices
                 data.FeedValvePSI = controller.MaxPressurePSI;
                 data.MinReductionPSI = controller.MinReductionPSI;
                 data.FullReductionPSI = controller.FullServReductionPSI;
-                // Same as the External Brake Notches row on /API/TRAINDRIVINGDISPLAY?external=true
+                // Train brake notches in .eng order, with the TRAIN_BRAKE percent at which each starts
                 var notches = controller.Notches;
                 if (notches != null && notches.Count > 0)
                 {
